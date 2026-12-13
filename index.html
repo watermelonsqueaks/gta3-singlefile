@@ -5,8 +5,9 @@
   <!--
     Remote asset base. Relative requests made by game.js / index.js at runtime
     (game bundles, data, wasm, etc.) resolve against this URL.
-    Scripts and CSS below use absolute jsDelivr URLs, because raw.githubusercontent.com
-    serves JS as text/plain + nosniff, which browsers refuse to execute as a script.
+    Scripts and CSS are also downloaded from raw.githubusercontent.com and injected inline,
+    because raw serves JS as text/plain + nosniff, which browsers refuse to execute from a
+    <script src>. See the loader script in the head.
   -->
   <base href="https://raw.githubusercontent.com/watermelonsqueaks/gta3-gamefiles/main/">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -211,7 +212,41 @@
     })();
   </script>
   <!-- Touch Controls Overlay -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/watermelonsqueaks/gta3-gamefiles@main/touch.css?v=159">
+  <script>
+    /* Everything is fetched from raw.githubusercontent.com. Raw serves files as
+     * text/plain with nosniff, so <script src> / <link href> from raw are refused by
+     * browsers; instead each file is downloaded (synchronously, to keep the original
+     * load order) and injected inline. */
+    (function () {
+      var RAW = "https://raw.githubusercontent.com/watermelonsqueaks/gta3-gamefiles/main/";
+      window.__GTA_ASSET_ROOT = RAW;
+      window.__gtaLoadText = function (path) {
+        var x = new XMLHttpRequest();
+        x.open("GET", RAW + path, false);
+        x.send(null);
+        if (x.status !== 200) throw new Error(path + ": HTTP " + x.status);
+        return x.responseText;
+      };
+      window.__gtaRunScript = function (path) {
+        try {
+          var s = document.createElement("script");
+          s.textContent = window.__gtaLoadText(path) + "\n//# sourceURL=" + path;
+          (document.body || document.head).appendChild(s);
+        } catch (e) {
+          console.error(e);
+          if (window.showSystemError) window.showSystemError(e);
+        }
+      };
+      try {
+        var css = document.createElement("style");
+        css.textContent = window.__gtaLoadText("touch.css?v=159");
+        document.head.appendChild(css);
+      } catch (e) {
+        console.error(e);
+        if (window.showSystemError) window.showSystemError(e);
+      }
+    })();
+  </script>
   <style>
     html, body {
       margin: 0;
@@ -740,20 +775,43 @@
       } catch (e) {}
     })();
   </script>
-  <script type="module">
-    import { agti } from "https://cdn.jsdelivr.net/gh/watermelonsqueaks/gta3-gamefiles@main/gc.js";
-    window.agti = (instance, callback) => agti(instance, "https://hector.dos.zone/ws", callback);
+  <script>
+    /* gc.js is an ES module. Raw GitHub's text/plain MIME type is rejected for modules,
+     * so it is downloaded from raw and imported through a Blob URL. */
+    (function () {
+      var RAW = "https://raw.githubusercontent.com/watermelonsqueaks/gta3-gamefiles/main/";
+      function install(m) {
+        window.agti = function (instance, callback) {
+          return m.agti(instance, "https://hector.dos.zone/ws", callback);
+        };
+      }
+      fetch(RAW + "gc.js")
+        .then(function (r) {
+          if (!r.ok) throw new Error("gc.js: HTTP " + r.status);
+          return r.text();
+        })
+        .then(function (t) {
+          var u = URL.createObjectURL(new Blob([t], { type: "text/javascript" }));
+          return import(u);
+        })
+        .then(install)
+        .catch(function (e) {
+          console.warn("gc.js from raw failed, falling back to jsDelivr:", e);
+          return import("https://cdn.jsdelivr.net/gh/watermelonsqueaks/gta3-gamefiles@main/gc.js").then(install);
+        })
+        .catch(function (e) { console.error("gc.js failed to load:", e); });
+    })();
   </script>
   <!-- Виртуальный геймпад: патчит navigator.getGamepads, отдавая
        mapping:"standard". Должен быть до game.js. -->
-  <script src="https://cdn.jsdelivr.net/gh/watermelonsqueaks/gta3-gamefiles@main/gamepad-emulator.js?v=139"></script>
-  <script src="https://cdn.jsdelivr.net/gh/watermelonsqueaks/gta3-gamefiles@main/jsdos-cloud-sdk.js?v=139"></script>
-  <script src="https://cdn.jsdelivr.net/gh/watermelonsqueaks/gta3-gamefiles@main/index.js?v=139"></script>
+  <script>__gtaRunScript("gamepad-emulator.js?v=139");</script>
+  <script>__gtaRunScript("jsdos-cloud-sdk.js?v=139");</script>
+  <script>__gtaRunScript("index.js?v=139");</script>
   <script>
     /* game.js builds preload_files.list, stream_files.list and gta3-assets/local/
      * with new URL(..., window.location.href). That ignores <base>, so on a different
      * host they point at the wrong repo (404). This fetches the unmodified game.js from
-     * jsDelivr and swaps only that reference for ASSET_ROOT, then runs it in place
+     * raw GitHub and swaps only that reference for ASSET_ROOT, then runs it in place
      * (synchronously, so DOMContentLoaded timing matches the original script tag).
      *
      * ASSET_ROOT = where preload_files.list, stream_files.list, re3.wasm and the
@@ -763,7 +821,7 @@
      */
     (function () {
       var ASSET_ROOT = "https://raw.githubusercontent.com/watermelonsqueaks/gta3-gamefiles/main/";
-      var GAME_JS = "https://cdn.jsdelivr.net/gh/watermelonsqueaks/gta3-gamefiles@main/game.js?v=159";
+      var GAME_JS = ASSET_ROOT + "game.js?v=159";
       window.__GTA_ASSET_ROOT = ASSET_ROOT;
       try {
         var xhr = new XMLHttpRequest();
