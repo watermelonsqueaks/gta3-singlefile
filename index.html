@@ -1,225 +1,364 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>re3 geekskidschoolwork web port</title>
-
-<!-- All relative game files are served from this repository, not the page host. -->
-<base href="https://cdn.jsdelivr.net/gh/watermelonsqueaks/gt3rs@main/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080b10">
+<title>Open World — Loading Interface</title>
 
 <style>
-    html, body {
-        margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
-        background: #000;
-    }
-    #canvas {
-        display: block;
-        width: 100vw;
-        height: 100vh;
-        outline: none;
-        touch-action: none;
-    }
-    #crashOverlay {
-        display: none;
-        position: fixed;
-        inset: 0;
-        z-index: 1000;
-        background: rgba(20, 0, 0, 0.95);
-        color: #ff6b6b;
-        font-family: "Consolas", "Menlo", monospace;
+:root {
+    --background: #080b10;
+    --panel: #101722;
+    --accent: #39b9e8;
+    --text: #f1f5f9;
+    --muted: #8493a5;
+    --border: rgba(255,255,255,.09);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at 50% 42%, #142b3d 0%, transparent 55%),
+        var(--background);
+    color: var(--text);
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: .13;
+    background-image:
+        linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 42px 42px;
+}
+
+main {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 35px 6%;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.brand {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 4px;
+}
+
+.version {
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 2px;
+}
+
+.center {
+    width: min(650px, 100%);
+    margin: auto;
+    padding: 55px 0;
+}
+
+.eyebrow {
+    color: var(--accent);
+    font-size: 11px;
+    letter-spacing: 4px;
+    font-weight: bold;
+    margin-bottom: 17px;
+}
+
+h1 {
+    font-size: clamp(42px, 8vw, 82px);
+    line-height: .95;
+    letter-spacing: -4px;
+    margin: 0;
+    font-weight: 900;
+}
+
+.subtitle {
+    color: var(--muted);
+    margin-top: 19px;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.loading-panel {
+    margin-top: 48px;
+    padding: 25px;
+    background: rgba(16,23,34,.8);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    backdrop-filter: blur(12px);
+}
+
+.status-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    align-items: center;
+    font-size: 12px;
+    margin-bottom: 17px;
+}
+
+#status {
+    color: var(--text);
+}
+
+#percentage {
+    color: var(--accent);
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+}
+
+.progress-track {
+    height: 5px;
+    width: 100%;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #26313d;
+}
+
+#progress {
+    height: 100%;
+    width: 0%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #168fc4, #54d7f5);
+    box-shadow: 0 0 15px rgba(57,185,232,.5);
+    transition: width .3s ease;
+}
+
+.details {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    margin-top: 17px;
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+#message {
+    margin-top: 22px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+    min-height: 20px;
+}
+
+#message.error {
+    color: #ff7777;
+}
+
+.actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+button {
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,.06);
+    color: white;
+    padding: 13px 20px;
+    border-radius: 6px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: .2s;
+}
+
+button:hover {
+    border-color: var(--accent);
+    background: rgba(57,185,232,.12);
+}
+
+footer {
+    display: flex;
+    justify-content: space-between;
+    color: #657486;
+    font-size: 10px;
+    letter-spacing: 1px;
+}
+
+@media(max-width: 600px) {
+    main {
         padding: 24px;
-        box-sizing: border-box;
-        overflow: auto;
     }
-    #crashOverlay h1 {
-        color: #ff3b3b;
-        font-size: 20px;
-        margin: 0 0 8px;
+
+    h1 {
+        letter-spacing: -2px;
     }
-    #crashOverlay p {
-        color: #ddd;
-        margin: 0 0 16px;
-        font-size: 13px;
+
+    .loading-panel {
+        padding: 19px;
     }
-    #crashOverlay pre {
-        white-space: pre-wrap;
-        word-break: break-word;
-        font-size: 12px;
-        line-height: 1.4;
-        color: #eee;
-        background: rgba(255, 255, 255, 0.05);
-        padding: 12px;
-        border-radius: 4px;
-    }
-    #loadingOverlay {
-        position: fixed;
-        inset: 0;
-        z-index: 900;
-        background: #000;
-        color: #ccc;
-        font-family: "Consolas", "Menlo", monospace;
-        display: flex;
+
+    footer {
+        gap: 15px;
         flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 16px;
-        text-align: center;
-        padding: 24px;
-        box-sizing: border-box;
     }
-    #loadingOverlay .spinner {
-        width: 40px;
-        height: 40px;
-        border-radius: 50%;
-        border: 4px solid #333;
-        border-top-color: #6bb0ff;
-        animation: loadingSpin 0.8s linear infinite;
-    }
-    @keyframes loadingSpin {
-        to { transform: rotate(360deg); }
-    }
-    #loadingStatus {
-        font-size: 14px;
-        color: #eee;
-        max-width: 90vw;
-        word-break: break-word;
-    }
-    #loadingHint {
-        font-size: 12px;
-        color: #888;
-        max-width: 650px;
-        line-height: 1.5;
-    }
+}
 </style>
-<meta property="og:image" content="https://bolt.new/static/og_default.png">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://bolt.new/static/og_default.png">
 </head>
+
 <body>
-<canvas id="canvas"></canvas>
+<main>
+    <header>
+        <div class="brand">OPEN WORLD</div>
+        <div class="version">INTERFACE DEMO / 01</div>
+    </header>
 
-<div id="loadingOverlay">
-    <div class="spinner"></div>
-    <div id="loadingStatus">Starting up...</div>
-    <div id="loadingHint">First load can take a few minutes because the game downloads its assets. This is not necessarily frozen — keep this tab open.</div>
-</div>
+    <section class="center">
+        <div class="eyebrow">SYSTEM INTERFACE</div>
 
-<div id="crashOverlay">
-    <h1 id="crashTitle">The game has crashed</h1>
-    <p>Please screenshot or copy this report. Reload the page to try again.</p>
-    <pre id="crashDetail"></pre>
-</div>
+        <h1>LOADING<br>EXPERIENCE.</h1>
+
+        <p class="subtitle">
+            A standalone demonstration of a modern game loading interface.
+            No external files or dependencies required.
+        </p>
+
+        <div class="loading-panel">
+            <div class="status-line">
+                <span id="status">Initializing interface...</span>
+                <span id="percentage">0%</span>
+            </div>
+
+            <div class="progress-track">
+                <div id="progress"></div>
+            </div>
+
+            <div class="details">
+                <span id="stage">Starting</span>
+                <span>Standalone HTML</span>
+            </div>
+
+            <div id="message">
+                Preparing the interface demonstration.
+            </div>
+
+            <div class="actions">
+                <button onclick="restartDemo()">RESTART DEMO</button>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <span>INDEPENDENT INTERFACE DEMONSTRATION</span>
+        <span>NO EXTERNAL DEPENDENCIES</span>
+    </footer>
+</main>
 
 <script>
-    function updateLoadingStatus(s) {
-        var el = document.getElementById("loadingStatus");
-        if (el) el.textContent = s;
+const progress = document.getElementById("progress");
+const percentage = document.getElementById("percentage");
+const status = document.getElementById("status");
+const stage = document.getElementById("stage");
+const message = document.getElementById("message");
 
-        if (s === "Initialise: end") {
-            var overlay = document.getElementById("loadingOverlay");
-            if (overlay) overlay.style.display = "none";
-        }
+let timer = null;
+let currentProgress = 0;
+
+const steps = [
+    {
+        value: 15,
+        status: "Initializing interface...",
+        stage: "Initialization"
+    },
+    {
+        value: 35,
+        status: "Preparing visual components...",
+        stage: "Interface"
+    },
+    {
+        value: 60,
+        status: "Checking responsive layout...",
+        stage: "Compatibility"
+    },
+    {
+        value: 85,
+        status: "Finalizing demonstration...",
+        stage: "Finalization"
+    },
+    {
+        value: 100,
+        status: "Demonstration ready",
+        stage: "Complete"
     }
-</script>
+];
 
-<script>
-    var recentLog = [];
+function updateProgress(value) {
+    currentProgress = value;
+    progress.style.width = value + "%";
+    percentage.textContent = value + "%";
+}
 
-    function pushLog(s) {
-        recentLog.push(String(s));
-        if (recentLog.length > 300) recentLog.shift();
-    }
+function restartDemo() {
+    clearInterval(timer);
 
-    var crashShown = false;
+    currentProgress = 0;
+    updateProgress(0);
 
-    function showCrash(title, detail) {
-        if (crashShown) return;
-        crashShown = true;
+    message.classList.remove("error");
+    message.textContent = "Preparing the interface demonstration.";
 
-        document.getElementById("crashTitle").textContent = title;
-        document.getElementById("crashDetail").textContent =
-            detail + "\n\n--- recent log ---\n" + recentLog.join("\n");
+    status.textContent = "Initializing interface...";
+    stage.textContent = "Starting";
 
-        document.getElementById("crashOverlay").style.display = "block";
-    }
+    let step = 0;
 
-    var Module = {
-        canvas: document.getElementById("canvas"),
-
-        print: function (s) {
-            pushLog(s);
-            console.log(s);
-        },
-
-        printErr: function (s) {
-            pushLog(s);
-            console.error(s);
-        },
-
-        onAbort: function (what) {
-            showCrash("Emscripten abort", String(what));
-        },
-
-        setStatus: function (s) {
-            if (s) updateLoadingStatus(s);
-        },
-
-        // Restore browser-persisted save files before the game starts.
-        preRun: [function () {
-            try {
-                try {
-                    FS.mkdir("/userfiles");
-                } catch (e) {
-                    // The directory may already exist.
-                }
-
-                FS.mount(IDBFS, {}, "/userfiles");
-                Module.addRunDependency("idbfs-load");
-
-                FS.syncfs(true, function (err) {
-                    if (err) {
-                        console.error("Failed to load save data from IndexedDB:", err);
-                    }
-                    Module.removeRunDependency("idbfs-load");
-                });
-            } catch (err) {
-                console.error("Could not initialize save storage:", err);
-            }
-        }]
-    };
-
-    window.onerror = function (msg, source, lineno, colno, error) {
-        showCrash(
-            "Uncaught error",
-            msg + "\n  at " + source + ":" + lineno + ":" + colno +
-            (error && error.stack ? "\n" + error.stack : "")
-        );
-    };
-
-    window.addEventListener("unhandledrejection", function (e) {
-        var r = e.reason;
-        var msg = (r && (r.name || "") + " " + (r.message || "")) || String(r);
-
-        if (/pointer\s?lock/i.test(msg)) {
-            e.preventDefault();
-            console.warn("Suppressed pointer-lock rejection:", msg);
+    timer = setInterval(() => {
+        if (step >= steps.length) {
+            clearInterval(timer);
             return;
         }
 
-        showCrash(
-            "Unhandled promise rejection",
-            r && r.stack ? r.stack : msg
-        );
-    });
-</script>
+        const current = steps[step];
 
-<!-- re3.js, re3.wasm, the split data package, lazy_manifest.json,
-     and lazy-loaded audio/models/txd files resolve through the base URL above. -->
-<script src="re3.js"></script>
+        updateProgress(current.value);
+        status.textContent = current.status;
+        stage.textContent = current.stage;
+
+        if (current.value === 100) {
+            message.textContent =
+                "The interface demonstration has completed successfully. No game files were loaded.";
+        }
+
+        step++;
+    }, 800);
+}
+
+window.addEventListener("error", () => {
+    clearInterval(timer);
+    message.classList.add("error");
+    message.textContent =
+        "An interface error occurred. Try restarting the demonstration.";
+    status.textContent = "Interface error";
+    stage.textContent = "Error";
+});
+
+restartDemo();
+</script>
 </body>
 </html>
