@@ -749,6 +749,36 @@
   <script src="https://cdn.jsdelivr.net/gh/watermelonsqueaks/gta3-gamefiles@main/gamepad-emulator.js?v=139"></script>
   <script src="https://cdn.jsdelivr.net/gh/watermelonsqueaks/gta3-gamefiles@main/jsdos-cloud-sdk.js?v=139"></script>
   <script src="https://cdn.jsdelivr.net/gh/watermelonsqueaks/gta3-gamefiles@main/index.js?v=139"></script>
-  <script src="https://cdn.jsdelivr.net/gh/watermelonsqueaks/gta3-gamefiles@main/game.js?v=159"></script>
+  <script>
+    /* game.js builds preload_files.list, stream_files.list and gta3-assets/local/
+     * with new URL(..., window.location.href). That ignores <base>, so on a different
+     * host they point at the wrong repo (404). This fetches the unmodified game.js from
+     * jsDelivr and swaps only that reference for ASSET_ROOT, then runs it in place
+     * (synchronously, so DOMContentLoaded timing matches the original script tag).
+     *
+     * ASSET_ROOT = where preload_files.list, stream_files.list, re3.wasm and the
+     * gta3-assets/ folder live. Raw GitHub is used for the many/large asset files.
+     * If you ever see 429 errors, switch it to the jsDelivr URL (needs files <= 20 MB):
+     *   https://cdn.jsdelivr.net/gh/watermelonsqueaks/gta3-gamefiles@main/
+     */
+    (function () {
+      var ASSET_ROOT = "https://raw.githubusercontent.com/watermelonsqueaks/gta3-gamefiles/main/";
+      var GAME_JS = "https://cdn.jsdelivr.net/gh/watermelonsqueaks/gta3-gamefiles@main/game.js?v=159";
+      window.__GTA_ASSET_ROOT = ASSET_ROOT;
+      try {
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", GAME_JS, false);
+        xhr.send(null);
+        if (xhr.status !== 200) throw new Error("game.js: HTTP " + xhr.status);
+        var src = xhr.responseText.replace(/window\.location\.href/g, "window.__GTA_ASSET_ROOT");
+        var s = document.createElement("script");
+        s.textContent = src + "\n//# sourceURL=game.js";
+        document.body.appendChild(s);
+      } catch (e) {
+        console.error(e);
+        if (window.showSystemError) window.showSystemError(e);
+      }
+    })();
+  </script>
 </body>
 </html>
